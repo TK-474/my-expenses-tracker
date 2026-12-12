@@ -1,23 +1,19 @@
 import type { Metadata, Viewport } from "next";
-import { Fraunces, Instrument_Sans, JetBrains_Mono } from "next/font/google";
+import { Bricolage_Grotesque, Instrument_Sans } from "next/font/google";
 import "./globals.css";
 import { AuthProvider } from "@/context/auth-context";
 import { TransactionsProvider } from "@/context/transactions-context";
+import { UpdateWatcher } from "@/components/update-watcher";
 
-const fraunces = Fraunces({
+const bricolage = Bricolage_Grotesque({
   subsets: ["latin"],
-  variable: "--font-fraunces",
-  axes: ["opsz", "SOFT", "WONK"],
+  variable: "--font-bricolage",
+  axes: ["opsz"],
 });
 
 const instrumentSans = Instrument_Sans({
   subsets: ["latin"],
   variable: "--font-instrument-sans",
-});
-
-const jetbrainsMono = JetBrains_Mono({
-  subsets: ["latin"],
-  variable: "--font-jetbrains-mono",
 });
 
 export const metadata: Metadata = {
@@ -33,9 +29,11 @@ export const metadata: Metadata = {
 
 export const viewport: Viewport = {
   themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#f4efe4" },
-    { media: "(prefers-color-scheme: dark)", color: "#17121e" },
+    { media: "(prefers-color-scheme: light)", color: "#f4f2f8" },
+    { media: "(prefers-color-scheme: dark)", color: "#0f0b18" },
   ],
+  // Lets the layout reach under the notch; pages pad with safe-area insets
+  viewportFit: "cover",
 };
 
 // Applies the saved theme before first paint to avoid a flash
@@ -52,10 +50,11 @@ export default function RootLayout({
         <script dangerouslySetInnerHTML={{ __html: themeScript }} />
       </head>
       <body
-        className={`${fraunces.variable} ${instrumentSans.variable} ${jetbrainsMono.variable}`}
+        className={`${bricolage.variable} ${instrumentSans.variable}`}
       >
         <AuthProvider>
           <TransactionsProvider>{children}</TransactionsProvider>
+          <UpdateWatcher />
         </AuthProvider>
       </body>
     </html>

@@ -15,67 +15,63 @@ interface IncomeExpenseChartProps {
   formatValue: (value: number) => string;
 }
 
-/** Grouped monthly bars: income vs expense, built from plain divs */
+/** Paired monthly bars, money in vs money out; past months recede */
 export function IncomeExpenseChart({ points, formatValue }: IncomeExpenseChartProps) {
   const max = Math.max(...points.flatMap(p => [p.income, p.expense]), 1);
+  const pct = (value: number) => `${Math.max((value / max) * 100, value > 0 ? 2 : 0)}%`;
 
   return (
     <div className="space-y-3">
-      <div className="flex h-44 items-end gap-2 sm:gap-3">
+      <div className="flex gap-4 text-[13px] text-muted-foreground">
+        <span className="flex items-center gap-1.5">
+          <span className="size-2.5 rounded-[3px] bg-income" aria-hidden />
+          Money in
+        </span>
+        <span className="flex items-center gap-1.5">
+          <span className="size-2.5 rounded-[3px] bg-primary" aria-hidden />
+          Money out
+        </span>
+      </div>
+      <div
+        className="flex h-40 items-end gap-2 border-b border-border sm:gap-3"
+        role="img"
+        aria-label={points
+          .map(p => `${p.label}: in ${formatValue(p.income)}, out ${formatValue(p.expense)}`)
+          .join('; ')}
+      >
         {points.map((point, i) => (
           <div
             key={point.label}
-            className="group flex h-full flex-1 flex-col items-center justify-end gap-1.5"
+            className={cn(
+              'flex h-full flex-1 items-end justify-center gap-1',
+              !point.emphasis && 'opacity-40'
+            )}
           >
-            <div className="flex h-full w-full items-end justify-center gap-0.5 sm:gap-1">
-              <div
-                className={cn(
-                  'bar-grow w-full max-w-5 rounded-t-sm bg-primary/80 transition-colors group-hover:bg-primary'
-                )}
-                style={
-                  {
-                    height: `${Math.max((point.income / max) * 100, point.income > 0 ? 2 : 0)}%`,
-                    '--stagger': i,
-                  } as React.CSSProperties
-                }
-                title={`${point.label} income: ${formatValue(point.income)}`}
-              />
-              <div
-                className={cn(
-                  'bar-grow w-full max-w-5 rounded-t-sm bg-terracotta/70 transition-colors group-hover:bg-terracotta'
-                )}
-                style={
-                  {
-                    height: `${Math.max((point.expense / max) * 100, point.expense > 0 ? 2 : 0)}%`,
-                    '--stagger': i,
-                  } as React.CSSProperties
-                }
-                title={`${point.label} spending: ${formatValue(point.expense)}`}
-              />
-            </div>
-            <span
-              className={cn(
-                'text-[11px]',
-                point.emphasis
-                  ? 'font-semibold text-foreground'
-                  : 'text-muted-foreground'
-              )}
-            >
-              {point.label}
-            </span>
+            <div
+              className="bar-grow w-full max-w-4 rounded-t-[5px] bg-income"
+              style={{ height: pct(point.income), '--stagger': i } as React.CSSProperties}
+              title={`${point.label} in: ${formatValue(point.income)}`}
+            />
+            <div
+              className="bar-grow w-full max-w-4 rounded-t-[5px] bg-primary"
+              style={{ height: pct(point.expense), '--stagger': i } as React.CSSProperties}
+              title={`${point.label} out: ${formatValue(point.expense)}`}
+            />
           </div>
         ))}
       </div>
-
-      <div className="flex items-center justify-center gap-4 text-xs text-muted-foreground">
-        <span className="flex items-center gap-1.5">
-          <span className="size-2.5 rounded-full bg-primary/80" aria-hidden />
-          Income
-        </span>
-        <span className="flex items-center gap-1.5">
-          <span className="size-2.5 rounded-full bg-terracotta/70" aria-hidden />
-          Spending
-        </span>
+      <div className="flex gap-2 sm:gap-3" aria-hidden>
+        {points.map(point => (
+          <span
+            key={point.label}
+            className={cn(
+              'flex-1 text-center text-xs',
+              point.emphasis ? 'font-semibold text-foreground' : 'text-muted-foreground'
+            )}
+          >
+            {point.label}
+          </span>
+        ))}
       </div>
     </div>
   );

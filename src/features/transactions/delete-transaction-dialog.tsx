@@ -28,8 +28,8 @@ export function DeleteTransactionDialog({
     <Dialog open={!!transaction} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-sm">
         <DialogHeader>
-          <DialogTitle className="font-display text-2xl">
-            Strike this entry?
+          <DialogTitle>
+            Delete this entry?
           </DialogTitle>
           <DialogDescription>
             {transaction && (
@@ -38,17 +38,18 @@ export function DeleteTransactionDialog({
                 <span className="tabular">
                   {formatCurrency(transaction.amount, settings.currency)}
                 </span>{' '}
-                will be removed from your ledger. This cannot be undone.
+                will be removed. This can’t be undone.
               </>
             )}
           </DialogDescription>
         </DialogHeader>
         <DialogFooter>
-          <Button variant="ghost" onClick={() => onOpenChange(false)}>
+          <Button variant="ghost" size="lg" onClick={() => onOpenChange(false)}>
             Keep it
           </Button>
           <Button
             variant="destructive"
+            size="lg"
             onClick={async () => {
               if (transaction) {
                 await deleteTransaction(transaction.id).catch(console.error);

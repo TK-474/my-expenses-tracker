@@ -2,19 +2,24 @@
 
 import { Pencil, Trash2 } from 'lucide-react';
 import { Transaction, Category } from '@/types';
-import { PAYMENT_METHODS } from '@/lib/constants';
 import { cn } from '@/lib/utils';
-import { formatCurrency, formatDate, formatRelativeTime } from '@/utils/formatters';
+import { formatRelativeTime } from '@/utils/formatters';
 import { Button } from '@/components/ui/button';
-import { Badge } from '@/components/ui/badge';
+import { BigAmount, CategoryIcon } from '@/components/ledger';
 import {
   Dialog,
   DialogContent,
   DialogDescription,
-  DialogFooter,
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
+
+const METHOD_LABELS: Record<string, string> = {
+  cash: 'Cash',
+  card: 'Card',
+  digital: 'Digital wallet',
+  other: 'Other',
+};
 
 interface TransactionDetailDialogProps {
   /** The transaction to show; null keeps the dialog closed */
@@ -26,7 +31,7 @@ interface TransactionDetailDialogProps {
   onDelete: (transaction: Transaction) => void;
 }
 
-/** Read-only detail view for a single ledger entry, with edit/delete shortcuts */
+/** Read-only detail view for a single entry, with edit/delete shortcuts */
 export function TransactionDetailDialog({
   transaction,
   categories,
@@ -38,9 +43,6 @@ export function TransactionDetailDialog({
   const category = transaction
     ? categories.find(c => c.name === transaction.category)
     : undefined;
-  const methodLabel = transaction?.paymentMethod
-    ? PAYMENT_METHODS.find(m => m.value === transaction.paymentMethod)?.label
-    : undefined;
   const isIncome = transaction?.type === 'income';
 
   return (
@@ -50,29 +52,17 @@ export function TransactionDetailDialog({
           <>
             <DialogHeader>
               <div className="flex items-center gap-3">
-                <span
-                  className="flex size-11 shrink-0 items-center justify-center rounded-full text-xl"
-                  style={{ backgroundColor: `${category?.color ?? '#B4B4B4'}33` }}
-                  aria-hidden
-                >
-                  {category?.icon ?? (isIncome ? '💰' : '📦')}
-                </span>
+                <CategoryIcon
+                  icon={category?.icon}
+                  color={category?.color}
+                  fallback={isIncome ? '💰' : '📦'}
+                  size="lg"
+                />
                 <div className="min-w-0">
-                  <p className="eyebrow flex items-center gap-2">
-                    {transaction.category}
-                    <Badge
-                      variant="outline"
-                      className={cn(
-                        'px-1.5 py-0 text-[10px] font-normal capitalize',
-                        isIncome && 'border-primary/40 text-primary'
-                      )}
-                    >
-                      {transaction.type}
-                    </Badge>
+                  <p className="text-[13px] text-muted-foreground">
+                    {isIncome ? 'Income' : 'Expense'}, {transaction.category}
                   </p>
-                  <DialogTitle className="font-display text-2xl leading-tight">
-                    {transaction.description}
-                  </DialogTitle>
+                  <DialogTitle className="text-xl">{transaction.description}</DialogTitle>
                 </div>
               </div>
               <DialogDescription className="sr-only">
@@ -80,69 +70,66 @@ export function TransactionDetailDialog({
               </DialogDescription>
             </DialogHeader>
 
-            <p
-              className={cn(
-                'tabular font-display text-4xl font-semibold tracking-tight',
-                isIncome && 'text-primary'
-              )}
-            >
-              {isIncome ? '+' : ''}
-              {formatCurrency(transaction.amount, currency)}
-            </p>
+            <div className="rounded-3xl bg-panel px-5 py-4 text-panel-foreground">
+              <BigAmount
+                amount={transaction.amount}
+                currency={currency}
+                signed={isIncome}
+                className={cn('text-[44px] leading-[50px] tracking-[-0.04em]', isIncome && 'text-panel-income')}
+                symbolClassName="text-2xl text-panel-muted opacity-100"
+              />
+            </div>
 
-            <dl className="divide-y divide-border/70 text-sm">
-              <div className="flex items-baseline py-2.5">
-                <dt className="text-muted-foreground">Date</dt>
-                <span className="leader-dots" aria-hidden />
-                <dd className="tabular">
-                  {formatDate(new Date(transaction.date))}
-                </dd>
-              </div>
-              {methodLabel && (
-                <div className="flex items-baseline py-2.5">
-                  <dt className="text-muted-foreground">
-                    {isIncome ? 'Received via' : 'Payment'}
-                  </dt>
-                  <span className="leader-dots" aria-hidden />
-                  <dd className="text-right">
-                    {methodLabel}
-                    {transaction.bank && (
-                      <span className="text-muted-foreground"> · {transaction.bank}</span>
-                    )}
-                  </dd>
+            <dl className="divide-y divide-border rounded-3xl bg-muted/60 px-4 text-[15px]">
+              <Row
+                label="Date"
+                value={new Date(transaction.date).toLocaleDateString('en-GB', {
+                  weekday: 'long',
+                  day: 'numeric',
+                  month: 'long',
+                  year: 'numeric',
+                })}
+              />
+              {transaction.paymentMethod && (
+                <Row
+                  label={isIncome ? 'Received via' : 'Paid with'}
+                  value={`${METHOD_LABELS[transaction.paymentMethod] ?? transaction.paymentMethod}${transaction.bank ? `, ${transaction.bank}` : ''}`}
+                />
+              )}
+              <Row label="Added" value={formatRelativeTime(new Date(transaction.createdAt))} />
+              {transaction.notes && (
+                <div className="py-3">
+                  <dt className="text-[13px] text-muted-foreground">Notes</dt>
+                  <dd className="mt-1 whitespace-pre-wrap">{transaction.notes}</dd>
                 </div>
               )}
-              <div className="flex items-baseline py-2.5">
-                <dt className="text-muted-foreground">Added</dt>
-                <span className="leader-dots" aria-hidden />
-                <dd>{formatRelativeTime(new Date(transaction.createdAt))}</dd>
-              </div>
             </dl>
 
-            {transaction.notes && (
-              <div className="space-y-1.5">
-                <p className="eyebrow">Note</p>
-                <p className="rounded-md border bg-muted/40 p-3 text-sm whitespace-pre-wrap">
-                  {transaction.notes}
-                </p>
-              </div>
-            )}
-
-            <DialogFooter>
+            <div className="grid grid-cols-2 gap-2.5 pt-1">
               <Button
                 variant="ghost"
-                className="text-muted-foreground hover:text-destructive sm:mr-auto"
+                size="lg"
+                className="border border-danger/40 text-danger hover:bg-danger/10 hover:text-danger"
                 onClick={() => onDelete(transaction)}
               >
-                <Trash2 className="size-4" /> Delete
+                <Trash2 /> Delete
               </Button>
-              <Button onClick={() => onEdit(transaction)}>
-                <Pencil className="size-4" /> Edit
+              <Button variant="saffron" size="lg" onClick={() => onEdit(transaction)}>
+                <Pencil /> Edit
               </Button>
-            </DialogFooter>
+            </div>
           </>
         )}
       </DialogContent>
     </Dialog>
+  );
+}
+
+function Row({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="flex items-baseline justify-between gap-4 py-3">
+      <dt className="text-muted-foreground">{label}</dt>
+      <dd className="text-right">{value}</dd>
+    </div>
   );
 }

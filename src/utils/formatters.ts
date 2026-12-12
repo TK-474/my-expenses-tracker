@@ -40,3 +40,32 @@ export function formatRelativeTime(date: Date): string {
   return formatDate(date);
 }
 
+
+/** "12 Dec" */
+export function formatShortDate(date: Date): string {
+  return new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short' }).format(date);
+}
+
+/** "Today", "Yesterday", a weekday within the last week, otherwise "12 Dec" */
+export function formatDayLabel(date: Date, now: Date = new Date()): string {
+  const day = new Date(date.getFullYear(), date.getMonth(), date.getDate());
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const diff = Math.round((today.getTime() - day.getTime()) / 86_400_000);
+  if (diff === 0) return 'Today';
+  if (diff === 1) return 'Yesterday';
+  if (diff > 1 && diff < 7) {
+    return new Intl.DateTimeFormat('en-GB', { weekday: 'short' }).format(date);
+  }
+  return formatShortDate(date);
+}
+
+/** Group heading for a day: "Today", "Yesterday", or "Thursday, 10 Dec" */
+export function formatDayHeading(date: Date, now: Date = new Date()): string {
+  const label = formatDayLabel(date, now);
+  if (label === 'Today' || label === 'Yesterday') return label;
+  return new Intl.DateTimeFormat('en-GB', {
+    weekday: 'long',
+    day: 'numeric',
+    month: 'short',
+  }).format(date);
+}
