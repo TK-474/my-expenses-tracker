@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { XIcon } from 'lucide-react';
 import { Transaction, TransactionType } from '@/types';
 import { useTransactions } from '@/context/transactions-context';
@@ -40,6 +40,37 @@ const METHOD_LABELS: Record<string, string> = {
   other: 'Other',
 };
 
+/**
+ * iOS Safari doesn't shrink the page when the keyboard opens; it slides the
+ * whole page up instead, which pushes the top of a full-height sheet (the
+ * amount) off screen. While the sheet is open, mirror the part of the screen
+ * that is actually visible into CSS variables so the sheet can sit exactly
+ * above the keyboard.
+ */
+function useVisibleViewport(active: boolean) {
+  useEffect(() => {
+    const vv = window.visualViewport;
+    if (!active || !vv) return;
+    const root = document.documentElement;
+    const update = () => {
+      root.style.setProperty('--vv-top', `${vv.offsetTop}px`);
+      root.style.setProperty('--vv-height', `${vv.height}px`);
+      // Keyboard up: the home-indicator gap below the Save button isn't needed
+      root.toggleAttribute('data-keyboard-open', window.innerHeight - vv.height > 120);
+    };
+    update();
+    vv.addEventListener('resize', update);
+    vv.addEventListener('scroll', update);
+    return () => {
+      vv.removeEventListener('resize', update);
+      vv.removeEventListener('scroll', update);
+      root.style.removeProperty('--vv-top');
+      root.style.removeProperty('--vv-height');
+      root.removeAttribute('data-keyboard-open');
+    };
+  }, [active]);
+}
+
 export function TransactionFormDialog({
   open,
   onOpenChange,
@@ -47,6 +78,7 @@ export function TransactionFormDialog({
   defaults,
 }: TransactionFormDialogProps) {
   const amountRef = useRef<HTMLInputElement>(null);
+  useVisibleViewport(open);
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -57,7 +89,7 @@ export function TransactionFormDialog({
           // Jump straight to the amount when adding; leave focus alone when editing
           if (!transaction) {
             e.preventDefault();
-            amountRef.current?.focus();
+            amountRef.current?.focus({ preventScroll: true });
           }
         }}
       >
@@ -431,7 +463,7 @@ function TransactionForm({
       </div>
 
       {/* Footer */}
-      <div className="shrink-0 border-t border-border/60 bg-background px-4 pt-3 pb-[calc(env(safe-area-inset-bottom)+1rem)] sm:flex sm:items-center sm:gap-3 sm:px-7 sm:pb-6">
+      <div className="shrink-0 border-t border-border/60 bg-background px-4 pt-3 pb-[calc(env(safe-area-inset-bottom)+1rem)] in-data-keyboard-open:pb-3 sm:flex sm:items-center sm:gap-3 sm:px-7 sm:pb-6">
         <span className="hidden flex-1 text-[13px] text-muted-foreground sm:block">
           Enter saves, Esc closes
         </span>

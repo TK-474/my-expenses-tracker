@@ -50,12 +50,14 @@ function DialogOverlay({
  * - "dialog": a bottom sheet on phones, a centred card from `sm` up.
  * - "drawer": a near-full-height sheet on phones, a panel sliding in from
  *   the right from `sm` up. The caller lays out its own header/body/footer.
+ *   On phones it sizes itself to --vv-top / --vv-height when set (see
+ *   useVisibleViewport), so it stays above the on-screen keyboard.
  */
 const VARIANTS = {
   dialog:
     "grid gap-4 bg-card p-6 pt-3 inset-x-0 bottom-0 max-h-[92dvh] overflow-y-auto rounded-t-[28px] pb-[calc(1.5rem+env(safe-area-inset-bottom))] data-[state=open]:slide-in-from-bottom data-[state=closed]:slide-out-to-bottom sm:inset-x-auto sm:bottom-auto sm:top-1/2 sm:left-1/2 sm:w-full sm:max-w-lg sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-[28px] sm:p-7 sm:data-[state=open]:slide-in-from-bottom-0 sm:data-[state=closed]:slide-out-to-bottom-0 sm:data-[state=open]:zoom-in-95 sm:data-[state=closed]:zoom-out-95 sm:data-[state=open]:fade-in-0 sm:data-[state=closed]:fade-out-0",
   drawer:
-    "flex flex-col bg-background inset-x-0 bottom-0 top-[max(env(safe-area-inset-top),0.75rem)] rounded-t-[28px] data-[state=open]:slide-in-from-bottom data-[state=closed]:slide-out-to-bottom sm:inset-x-auto sm:right-0 sm:top-0 sm:w-[500px] sm:max-w-full sm:rounded-none sm:rounded-l-[28px] sm:data-[state=open]:slide-in-from-bottom-0 sm:data-[state=closed]:slide-out-to-bottom-0 sm:data-[state=open]:slide-in-from-right sm:data-[state=closed]:slide-out-to-right",
+    "flex flex-col bg-background inset-x-0 top-[calc(var(--vv-top,0px)+max(env(safe-area-inset-top),0.75rem))] h-[calc(var(--vv-height,100dvh)-max(env(safe-area-inset-top),0.75rem))] rounded-t-[28px] data-[state=open]:slide-in-from-bottom data-[state=closed]:slide-out-to-bottom sm:inset-x-auto sm:inset-y-0 sm:right-0 sm:h-auto sm:w-[500px] sm:max-w-full sm:rounded-none sm:rounded-l-[28px] sm:data-[state=open]:slide-in-from-bottom-0 sm:data-[state=closed]:slide-out-to-bottom-0 sm:data-[state=open]:slide-in-from-right sm:data-[state=closed]:slide-out-to-right",
 } as const
 
 function DialogContent({
