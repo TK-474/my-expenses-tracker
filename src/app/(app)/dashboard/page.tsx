@@ -191,7 +191,7 @@ export default function DashboardPage() {
     const ranked = [...budgeted].sort(
       (a, b) => b.spent / b.category.budget! - a.spent / a.category.budget!
     );
-    return { budgeted: ranked, total, spent, left: total - spent, segments };
+    return { budgeted: ranked, total, spent, segments };
   }, [categories, stats.monthByCategory]);
 
   const monthLabel = now.toLocaleDateString('en-GB', { month: 'long' });
@@ -324,22 +324,19 @@ export default function DashboardPage() {
       <div className="px-1 lg:hidden">{rangeControls}</div>
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-3 lg:gap-5">
-        {/* Hero: left to spend this month */}
+        {/* Hero: spent this month, with budget pace underneath */}
         <section
-          aria-labelledby="left-heading"
+          aria-labelledby="spent-heading"
           className="rise-in flex flex-col gap-3 rounded-[28px] bg-panel px-[22px] pt-[22px] pb-5 text-panel-foreground lg:col-span-2 lg:gap-3.5 lg:px-7 lg:py-[26px]"
         >
-          <h2 id="left-heading" className="text-sm text-panel-muted lg:text-[15px]">
-            {budget.total > 0 ? 'Left to spend this month' : 'Spent this month'}
+          <h2 id="spent-heading" className="text-sm text-panel-muted lg:text-[15px]">
+            Spent this month
           </h2>
           <div className="flex flex-wrap items-baseline justify-between gap-3">
             <BigAmount
-              amount={budget.total > 0 ? budget.left : monthSpent}
+              amount={monthSpent}
               currency={currency}
-              className={cn(
-                'text-[50px] leading-[54px] tracking-[-0.04em] sm:text-[56px] lg:text-[72px] lg:leading-[74px]',
-                budget.left < 0 && 'text-[#ffb4a3]'
-              )}
+              className="text-[50px] leading-[54px] tracking-[-0.04em] sm:text-[56px] lg:text-[72px] lg:leading-[74px]"
               symbolClassName="text-[24px] text-panel-muted opacity-100 lg:text-[32px]"
             />
             {budget.total > 0 && (
@@ -369,8 +366,8 @@ export default function DashboardPage() {
                   {pace.label}
                 </span>
                 <span className="text-[13px] text-panel-muted">
-                  {Math.round(usedFraction * 100)}% of budgets used,{' '}
-                  {Math.round(dayFraction * 100)}% of month gone
+                  {Math.round(usedFraction * 100)}% of your {money(budget.total)} budgets
+                  used, {Math.round(dayFraction * 100)}% of the month gone
                 </span>
               </div>
               {budget.segments.length > 0 && (
@@ -387,8 +384,8 @@ export default function DashboardPage() {
             </>
           ) : (
             <p className="text-sm text-panel-muted">
-              Give your categories a monthly budget to see what&rsquo;s left and
-              whether you&rsquo;re on pace.{' '}
+              Give your categories a monthly budget to see how your spending
+              is pacing through the month.{' '}
               <Link href="/categories" className="font-semibold text-saffron underline-offset-2 hover:underline">
                 Set budgets
               </Link>
