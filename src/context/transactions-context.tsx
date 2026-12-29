@@ -20,6 +20,7 @@ import {
 } from '@/types';
 import { db } from '@/services/db';
 import { useAuth } from '@/context/auth-context';
+import { generateId } from '@/utils/uuid';
 import {
   DEFAULT_CATEGORIES,
   DEFAULT_INCOME_CATEGORIES,
@@ -46,6 +47,12 @@ interface TransactionsContextValue {
   addTransaction: (input: CreateTransactionInput) => Promise<void>;
   updateTransaction: (input: UpdateTransactionInput) => Promise<void>;
   deleteTransaction: (id: string) => Promise<void>;
+  /** Add entries from a statement as one batch: all of them, or none */
+  importTransactions: (
+    inputs: CreateTransactionInput[]
+  ) => Promise<{ importId: string; added: number }>;
+  /** Remove every entry a statement import added */
+  undoImport: (importId: string) => Promise<void>;
   addCategory: (input: CreateCategoryInput) => Promise<void>;
   updateCategory: (input: UpdateCategoryInput) => Promise<void>;
   deleteCategory: (id: string) => Promise<void>;
@@ -197,6 +204,33 @@ export function TransactionsProvider({ children }: { children: React.ReactNode }
     setTransactions(prev => prev.filter(t => t.id !== id));
   }, []);
 
+  const importTransactions = useCallback(
+    async (inputs: CreateTransactionInput[]) => {
+      if (!userId) throw new Error('Sign in again to add these entries.');
+      const importId = generateId();
+      let added: number;
+      try {
+        added = await db.importTransactions(
+          inputs.map(input => ({ ...input, importId })),
+          userId
+        );
+      } catch (error) {
+        // Large imports save in parts: don't leave half of one behind
+        await db.deleteImport(importId).catch(() => {});
+        throw error;
+      }
+      // The entries are saved by now, so a failed reload must not look like a failed save
+      await refresh(userId).catch(error => console.error('Failed to reload ledger:', error));
+      return { importId, added };
+    },
+    [userId, refresh]
+  );
+
+  const undoImport = useCallback(async (importId: string) => {
+    await db.deleteImport(importId);
+    setTransactions(prev => prev.filter(t => t.importId !== importId));
+  }, []);
+
   const addCategory = useCallback(
     async (input: CreateCategoryInput) => {
       if (!userId) return;
@@ -294,6 +328,8 @@ export function TransactionsProvider({ children }: { children: React.ReactNode }
         addTransaction,
         updateTransaction,
         deleteTransaction,
+        importTransactions,
+        undoImport,
         addCategory,
         updateCategory,
         deleteCategory,

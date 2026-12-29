@@ -11,6 +11,7 @@ import {
 } from '@/types';
 import { getSupabase } from '@/lib/supabase';
 import { toInputDate, fromInputDate } from '@/utils/dates';
+import { chunk } from '@/features/import/batches';
 import { fetchAllPages } from './fetch-all';
 
 /**
@@ -189,6 +190,38 @@ export const db = {
     const { error } = await getSupabase()
       .from('transactions')
       .insert(inputs.map(input => transactionToRow(input, userId)));
+    throwIf(error);
+  },
+
+  /**
+   * Adds entries from a bank statement. A bank transaction that is already in
+   * the ledger is skipped, so repeating an import can't add it twice.
+   * Returns how many entries were actually added.
+   */
+  async importTransactions(
+    inputs: CreateTransactionInput[],
+    userId: string
+  ): Promise<number> {
+    let added = 0;
+    for (const part of chunk(inputs, 500)) {
+      const { data, error } = await getSupabase()
+        .from('transactions')
+        .upsert(part.map(input => transactionToRow(input, userId)), {
+          onConflict: 'user_id,import_ref',
+          ignoreDuplicates: true,
+        })
+        .select('id');
+      throwIf(error);
+      added += data?.length ?? 0;
+    }
+    return added;
+  },
+
+  async deleteImport(importId: string): Promise<void> {
+    const { error } = await getSupabase()
+      .from('transactions')
+      .delete()
+      .eq('import_id', importId);
     throwIf(error);
   },
 
