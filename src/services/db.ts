@@ -11,6 +11,7 @@ import {
 } from '@/types';
 import { getSupabase } from '@/lib/supabase';
 import { toInputDate, fromInputDate } from '@/utils/dates';
+import { fetchAllPages } from './fetch-all';
 
 /**
  * Supabase-backed data access. Every call runs under Row Level Security,
@@ -27,6 +28,8 @@ interface TransactionRow {
   payment_method: Transaction['paymentMethod'] | null;
   bank: string | null;
   notes: string | null;
+  import_id: string | null;
+  import_ref: string | null;
   created_at: string;
   updated_at: string;
 }
@@ -68,6 +71,8 @@ function mapTransaction(row: TransactionRow): Transaction {
     paymentMethod: row.payment_method ?? undefined,
     bank: row.bank ?? undefined,
     notes: row.notes ?? undefined,
+    importId: row.import_id ?? undefined,
+    importRef: row.import_ref ?? undefined,
     createdAt: new Date(row.created_at),
     updatedAt: new Date(row.updated_at),
   };
@@ -127,6 +132,8 @@ function transactionToRow(input: CreateTransactionInput, userId: string) {
     payment_method: input.paymentMethod ?? null,
     bank: input.bank ?? null,
     notes: input.notes ?? null,
+    ...(input.importId && { import_id: input.importId }),
+    ...(input.importRef && { import_ref: input.importRef }),
   };
 }
 
@@ -147,13 +154,19 @@ function throwIf(error: { message: string } | null): void {
 
 export const db = {
   async fetchTransactions(): Promise<Transaction[]> {
-    const { data, error } = await getSupabase()
-      .from('transactions')
-      .select('*')
-      .order('date', { ascending: false })
-      .order('created_at', { ascending: false });
-    throwIf(error);
-    return (data as TransactionRow[]).map(mapTransaction);
+    const rows = await fetchAllPages(async (from, to) => {
+      const { data, error } = await getSupabase()
+        .from('transactions')
+        .select('*')
+        .order('date', { ascending: false })
+        .order('created_at', { ascending: false })
+        // Imported entries share a created_at; id keeps pages from overlapping
+        .order('id')
+        .range(from, to);
+      throwIf(error);
+      return data as TransactionRow[];
+    });
+    return rows.map(mapTransaction);
   },
 
   async createTransaction(

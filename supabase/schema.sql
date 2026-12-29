@@ -27,6 +27,10 @@ create table public.transactions (
   payment_method text check (payment_method in ('cash', 'card', 'digital', 'other')),
   bank text,
   notes text,
+  -- Set on entries added from a bank statement: the batch they came in with,
+  -- and the bank's transaction, so the same one is never added twice
+  import_id uuid,
+  import_ref text,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
@@ -50,6 +54,9 @@ create table public.subscriptions (
 
 create index transactions_user_date_idx on public.transactions (user_id, date desc);
 create index transactions_user_type_idx on public.transactions (user_id, type);
+-- Not partial on purpose: nulls never conflict, and upsert needs a plain index
+create unique index transactions_user_import_ref_idx on public.transactions (user_id, import_ref);
+create index transactions_user_import_idx on public.transactions (user_id, import_id);
 create index categories_user_idx on public.categories (user_id);
 create index subscriptions_user_idx on public.subscriptions (user_id);
 

@@ -14,6 +14,10 @@ export interface Transaction {
   /** Bank or wallet: where an expense was paid from, or where income landed */
   bank?: string;
   notes?: string;
+  /** The statement import this entry was added with */
+  importId?: string;
+  /** Identifies the bank's own transaction, so it is only imported once */
+  importRef?: string;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -27,6 +31,8 @@ export interface CreateTransactionInput {
   paymentMethod?: 'cash' | 'card' | 'digital' | 'other';
   bank?: string;
   notes?: string;
+  importId?: string;
+  importRef?: string;
 }
 
 export interface UpdateTransactionInput extends Partial<CreateTransactionInput> {
