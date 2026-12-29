@@ -9,7 +9,8 @@ const CHECK_EVERY_MS = 30 * 60 * 1000;
  * Reloads the page when a newer deploy is live. A fresh visit already gets
  * the latest version; this covers tabs and home-screen apps left open in
  * the background. It checks when the app comes back into view (and every
- * 30 minutes while visible), and never reloads over an open dialog or form.
+ * 30 minutes while visible), and never reloads over an open dialog, form
+ * or statement review.
  */
 export function UpdateWatcher() {
   useEffect(() => {
@@ -19,7 +20,8 @@ export function UpdateWatcher() {
 
     const tryReload = () => {
       // Don't throw away a half-filled entry: wait until dialogs are closed
-      if (document.querySelector('[role="dialog"]')) return;
+      // and any statement review is finished
+      if (document.querySelector('[role="dialog"], [data-hold-reload]')) return;
       window.location.reload();
     };
 

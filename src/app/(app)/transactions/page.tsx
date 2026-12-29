@@ -1,7 +1,8 @@
 'use client';
 
 import { useMemo, useState } from 'react';
-import { Download, Pencil, Plus, Search, Trash2 } from 'lucide-react';
+import Link from 'next/link';
+import { Download, FileUp, Pencil, Plus, Search, Trash2 } from 'lucide-react';
 import { Transaction } from '@/types';
 import { useTransactions } from '@/context/transactions-context';
 import { useNewEntry } from '@/components/new-entry';
@@ -181,9 +182,16 @@ export default function TransactionsPage() {
           Show everything
         </Button>
       ) : (
-        <Button variant="saffron" className="mt-4" onClick={() => openNew()}>
-          <Plus /> New entry
-        </Button>
+        <div className="mt-4 flex flex-wrap justify-center gap-2.5">
+          <Button variant="saffron" onClick={() => openNew()}>
+            <Plus /> New entry
+          </Button>
+          <Button asChild variant="outline">
+            <Link href="/import">
+              <FileUp /> Import statement
+            </Link>
+          </Button>
+        </div>
       )}
     </div>
   );
@@ -193,11 +201,16 @@ export default function TransactionsPage() {
       <PageHeader
         title="Activity"
         actions={
-          <div className="hidden items-center gap-2.5 lg:flex">
-            {searchBox}
+          <div className="flex items-center gap-2.5">
+            <div className="hidden lg:block">{searchBox}</div>
+            <Button asChild variant="outline" className="h-11 rounded-[14px]">
+              <Link href="/import">
+                <FileUp /> Import statement
+              </Link>
+            </Button>
             <Button
               variant="outline"
-              className="h-11 rounded-[14px]"
+              className="hidden h-11 rounded-[14px] lg:inline-flex"
               disabled={filtered.length === 0}
               onClick={() => downloadCsv(filtered, `transactions-${toInputDate(new Date())}.csv`)}
             >

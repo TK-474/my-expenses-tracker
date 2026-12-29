@@ -41,5 +41,5 @@ export function suggestCategory(
   // Money coming back on a card or bill is a refund, whoever the shop is
   if (type === 'income' && (kind === 'purchase' || kind === 'bill')) guesses.unshift('Refund');
   guesses.push(type === 'income' ? 'Other income' : 'Others');
-  return guesses.find(name => usable.includes(name)) ?? usable[0] ?? '';
+  return guesses.find(name => usable.includes(name)) ?? usable[0] ?? guesses[guesses.length - 1];
 }

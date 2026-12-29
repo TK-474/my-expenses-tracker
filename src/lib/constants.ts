@@ -74,5 +74,6 @@ export const STORAGE_KEYS = {
   CATEGORIES: 'categories',
   SETTINGS: 'settings',
   THEME: 'theme',
+  IMPORT_NAME: 'importName',
 } as const;
 

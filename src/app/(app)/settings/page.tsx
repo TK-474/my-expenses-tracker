@@ -1,13 +1,15 @@
 'use client';
 
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { CloudUpload, Download, Eraser, Sparkles } from 'lucide-react';
 import { useAuth } from '@/context/auth-context';
 import { useTransactions } from '@/context/transactions-context';
 import { CURRENCIES } from '@/lib/constants';
+import { recentImports, type ImportBatch } from '@/features/import/batches';
 import { downloadCsv } from '@/utils/csv';
 import { toInputDate } from '@/utils/dates';
+import { formatDate } from '@/utils/formatters';
 import { Button } from '@/components/ui/button';
 import { PageHeader, Segmented } from '@/components/ledger';
 import {
@@ -42,10 +44,14 @@ export default function SettingsPage() {
     loadSampleData,
     clearAllData,
     migrateLocalData,
+    undoImport,
   } = useTransactions();
   const theme = useThemePreference();
 
   const [confirmClear, setConfirmClear] = useState(false);
+  const [undoing, setUndoing] = useState<ImportBatch | null>(null);
+  const [undoError, setUndoError] = useState('');
+  const imports = useMemo(() => recentImports(transactions), [transactions]);
   const [busy, setBusy] = useState<string | null>(null);
   const initials = (user?.email ?? '?').slice(0, 2).toUpperCase();
 
@@ -185,6 +191,37 @@ export default function SettingsPage() {
             <Eraser /> Clear all data
           </Button>
         </div>
+
+        {imports.length > 0 && (
+          <div className="mt-5 border-t border-border pt-4">
+            <h3 className="text-sm font-semibold">Imported statements</h3>
+            <ul>
+              {imports.map(batch => (
+                <li key={batch.importId} className="flex items-center justify-between gap-3 py-2">
+                  <span className="min-w-0 text-sm">
+                    <span className="block truncate font-medium">
+                      {batch.bank}, {batch.count} {batch.count === 1 ? 'entry' : 'entries'}
+                    </span>
+                    <span className="block text-[13px] text-muted-foreground">
+                      Added {formatDate(batch.importedAt)}
+                    </span>
+                  </span>
+                  <Button
+                    variant="outline"
+                    disabled={busy !== null}
+                    aria-label={`Undo ${batch.bank} import from ${formatDate(batch.importedAt)}`}
+                    onClick={() => {
+                      setUndoError('');
+                      setUndoing(batch);
+                    }}
+                  >
+                    Undo
+                  </Button>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
       </section>
 
       <section aria-labelledby="install-heading" className="rounded-3xl bg-card px-[18px] pt-1 pb-[18px] text-sm lg:rounded-[28px] lg:px-[26px] lg:pb-[22px]">
@@ -200,6 +237,43 @@ export default function SettingsPage() {
           <strong>On desktop:</strong>{' '}click the install icon in Chrome or Edge&rsquo;s address bar.
         </p>
       </section>
+
+      <Dialog open={!!undoing} onOpenChange={open => !open && setUndoing(null)}>
+        <DialogContent className="sm:max-w-sm">
+          <DialogHeader>
+            <DialogTitle>Undo this import?</DialogTitle>
+            <DialogDescription>
+              {undoing &&
+                `${undoing.count} ${undoing.bank} ${undoing.count === 1 ? 'entry' : 'entries'} will be deleted, including any changes you made to them. You can import the statement again.`}
+            </DialogDescription>
+          </DialogHeader>
+          {undoError && <p role="alert" className="text-sm font-medium text-danger">{undoError}</p>}
+          <DialogFooter>
+            <Button variant="ghost" size="lg" onClick={() => setUndoing(null)}>
+              Keep them
+            </Button>
+            <Button
+              variant="destructive"
+              size="lg"
+              disabled={busy !== null}
+              onClick={() =>
+                run('undo', async () => {
+                  if (!undoing) return;
+                  try {
+                    await undoImport(undoing.importId);
+                    setUndoing(null);
+                  } catch (error) {
+                    setUndoError('Couldn’t undo the import. Check your connection and try again.');
+                    throw error;
+                  }
+                })
+              }
+            >
+              {busy === 'undo' ? 'Undoing…' : 'Undo import'}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       <Dialog open={confirmClear} onOpenChange={setConfirmClear}>
         <DialogContent className="sm:max-w-sm">
