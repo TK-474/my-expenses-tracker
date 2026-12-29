@@ -6,10 +6,12 @@ import { CircleCheck, TriangleAlert, Undo2 } from 'lucide-react';
 import { useTransactions } from '@/context/transactions-context';
 import { formatCurrency, formatDate } from '@/utils/formatters';
 import { fromInputDate, startOfMonth } from '@/utils/dates';
+import { generateId } from '@/utils/uuid';
 import { Button } from '@/components/ui/button';
 import { PageHeader } from '@/components/ledger';
 import { isBalanced } from '@/features/import/parse';
 import { buildReview, type ReviewRow } from '@/features/import/review';
+import { SaveError } from '@/features/import/save-batch';
 import type { Statement } from '@/features/import/types';
 import { UploadStep } from '@/features/import/upload-step';
 import { ReviewList } from '@/features/import/review-list';
@@ -20,7 +22,7 @@ const entries = (n: number) => `${n} ${n === 1 ? 'entry' : 'entries'}`;
 
 type Step =
   | { name: 'upload'; notice?: string }
-  | { name: 'review'; statement: Statement }
+  | { name: 'review'; statement: Statement; importId: string }
   | { name: 'done'; importId: string; added: number; skipped: number; hasOlder: boolean };
 
 export default function ImportPage() {
@@ -32,6 +34,7 @@ export default function ImportPage() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const saving = useRef(false);
+  const saveFailed = useRef(false);
 
   const onSelect = useCallback((refs: string[], selected: boolean) => {
     const changed = new Set(refs);
@@ -45,11 +48,12 @@ export default function ImportPage() {
   function handleRead(statement: Statement, ownName: string) {
     setRows(buildReview(statement, { ownName, transactions, categories }));
     setError('');
-    setStep({ name: 'review', statement });
+    saveFailed.current = false;
+    setStep({ name: 'review', statement, importId: generateId() });
   }
 
   /** One action at a time, however fast the button is tapped */
-  async function once(action: () => Promise<void>, failure: string) {
+  async function once(action: () => Promise<void>, failure: (error: unknown) => string) {
     if (saving.current) return;
     saving.current = true;
     setBusy(true);
@@ -58,16 +62,19 @@ export default function ImportPage() {
       await action();
     } catch (e) {
       console.error(e);
-      setError(failure);
+      setError(failure(e));
     } finally {
       saving.current = false;
       setBusy(false);
     }
   }
 
-  const save = () =>
+  const save = (importId: string) =>
     once(async () => {
-      const { importId, added } = await importTransactions(chosen.map(r => r.input));
+      const isRetry = saveFailed.current;
+      saveFailed.current = true; // until proven otherwise
+      const added = await importTransactions(chosen.map(r => r.input), importId, isRetry);
+      saveFailed.current = false;
       const thisMonth = startOfMonth();
       setStep({
         name: 'done',
@@ -77,13 +84,16 @@ export default function ImportPage() {
         hasOlder: chosen.some(r => r.input.date < thisMonth),
       });
       setRows([]);
-    }, 'Couldn’t add these entries. Nothing was saved. Check your connection and try again.');
+    }, e =>
+      e instanceof SaveError && !e.nothingSaved
+        ? 'The connection dropped, so some entries may have been saved. Trying again is safe and won’t add anything twice.'
+        : 'Couldn’t add these entries. Nothing was saved. Check your connection and try again.');
 
   const undo = (importId: string, count: number) =>
     once(async () => {
       await undoImport(importId);
       setStep({ name: 'upload', notice: `Import undone. ${entries(count)} removed.` });
-    }, 'Couldn’t undo the import. Try again, or undo it later from Settings.');
+    }, () => 'Couldn’t undo the import. Try again, or undo it later from Settings.');
 
   return (
     <div
@@ -147,7 +157,7 @@ export default function ImportPage() {
               size="lg"
               className="h-14 w-full shadow-lg disabled:opacity-100 disabled:brightness-75"
               disabled={busy || chosen.length === 0}
-              onClick={() => void save()}
+              onClick={() => void save(step.importId)}
             >
               {busy ? 'Adding…' : `Add ${entries(chosen.length)}`}
             </Button>

@@ -73,6 +73,23 @@ test('money sent to a friend and sent back is not a reversal', () => {
   expect(groups(statement(toFriend, back))).toEqual(['people', 'people']);
 });
 
+const paid = row(4, -2921, 'Online Purchase KFC 0210000000 PK STAN(000011)');
+const refunded = row(5, 2921, 'Online Purchase KFC 0210000000 PK STAN(000011)');
+
+test('a refund still counts when its payment is already in the ledger', () => {
+  const s = statement(paid, refunded);
+  const result = (entry: Transaction) => review(s, [entry]).map(r => [r.input.type, r.group, r.selected]);
+  const expected = [['income', 'ready', true], ['expense', 'duplicate', false]];
+  expect(result(typed(4, 2921, { importRef: importRef(s, paid) }))).toEqual(expected);
+  expect(result(typed(4, 2921))).toEqual(expected);
+});
+
+test('a reversed payment does not use up the hand-typed entry of a real one', () => {
+  const real = row(6, -2921, 'Online Purchase KFC 0210000000 PK STAN(000012)');
+  const rows = review(statement(paid, refunded, real), [typed(4, 2921)]);
+  expect(rows.map(r => r.group)).toEqual(['duplicate', 'cancelled', 'cancelled']);
+});
+
 test('two real payments of the same amount on one day are both kept', () => {
   expect(groups(statement(topUp(15, '000001'), topUp(15, '000002')))).toEqual(['ready', 'ready']);
 });

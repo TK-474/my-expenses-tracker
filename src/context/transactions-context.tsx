@@ -20,7 +20,7 @@ import {
 } from '@/types';
 import { db } from '@/services/db';
 import { useAuth } from '@/context/auth-context';
-import { generateId } from '@/utils/uuid';
+import { saveBatch } from '@/features/import/save-batch';
 import {
   DEFAULT_CATEGORIES,
   DEFAULT_INCOME_CATEGORIES,
@@ -47,10 +47,15 @@ interface TransactionsContextValue {
   addTransaction: (input: CreateTransactionInput) => Promise<void>;
   updateTransaction: (input: UpdateTransactionInput) => Promise<void>;
   deleteTransaction: (id: string) => Promise<void>;
-  /** Add entries from a statement as one batch: all of them, or none */
+  /**
+   * Add entries from a statement as one batch and return how many were new.
+   * After a SaveError, retry with the same importId and isRetry set.
+   */
   importTransactions: (
-    inputs: CreateTransactionInput[]
-  ) => Promise<{ importId: string; added: number }>;
+    inputs: CreateTransactionInput[],
+    importId: string,
+    isRetry: boolean
+  ) => Promise<number>;
   /** Remove every entry a statement import added */
   undoImport: (importId: string) => Promise<void>;
   addCategory: (input: CreateCategoryInput) => Promise<void>;
@@ -205,23 +210,16 @@ export function TransactionsProvider({ children }: { children: React.ReactNode }
   }, []);
 
   const importTransactions = useCallback(
-    async (inputs: CreateTransactionInput[]) => {
-      if (!userId) throw new Error('Sign in again to add these entries.');
-      const importId = generateId();
-      let added: number;
-      try {
-        added = await db.importTransactions(
-          inputs.map(input => ({ ...input, importId })),
-          userId
-        );
-      } catch (error) {
-        // Large imports save in parts: don't leave half of one behind
-        await db.deleteImport(importId).catch(() => {});
-        throw error;
-      }
+    async (inputs: CreateTransactionInput[], importId: string, isRetry: boolean) => {
+      if (!userId) throw new Error('Not signed in');
+      const store = {
+        insert: (batch: CreateTransactionInput[]) => db.importTransactions(batch, userId),
+        remove: db.deleteImport,
+      };
+      const added = await saveBatch(store, inputs, importId, isRetry);
       // The entries are saved by now, so a failed reload must not look like a failed save
       await refresh(userId).catch(error => console.error('Failed to reload ledger:', error));
-      return { importId, added };
+      return added;
     },
     [userId, refresh]
   );

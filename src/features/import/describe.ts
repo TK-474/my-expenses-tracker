@@ -14,6 +14,10 @@ const ACRONYMS = new Set([
 const CITY =
   /\s+(?:karachi(?: south)?|lahore|islamabad|rawalpindi|faisalabad|multan|gujrat|peshawar|quetta|hyderabad|sialkot|makkah|madinah|jeddah|riyadh|dubai)$/i;
 
+/** What Meezan prints after a person's name: their wallet, a masked account, a reference */
+const AFTER_NAME =
+  /\s+(?:RAAST P[YK]|P[YK]\w*(?:x{2,}|\d{4,})|EasyPaisa|HBL KONNECT|NayaPay|JazzCash|SadaPay|XXXX|STAN\s*\(|\d{4}-|\S*\d{6,}).*$/i;
+
 /** Bank text is mostly capitals. Words already in mixed case are left alone. */
 function titleCase(text: string): string {
   return text
@@ -50,15 +54,10 @@ function describeMeezan(row: StatementRow): RowDescription {
   let m: RegExpMatchArray | null;
 
   if (/^Raast P2M/i.test(raw)) return { kind: 'purchase', description: 'Raast merchant payment' };
-  if ((m = raw.match(/^Raast P2P Fund transfer\s*[-\s]*(?:from|to) (.+?) (?:RAAST )?(?:PY|PK\d\d)\w*x{4}/i))) {
-    return { kind: 'transfer', description: person(m[1]) };
-  }
-  if (
-    (m = raw.match(
-      /^Money (?:Transferred to|Received from) (.+?) (?:EasyPaisa|HBL KONNECT|NayaPay|JazzCash|SadaPay|\d{4}-\s*\*|XXXX|STAN)/i
-    ))
-  ) {
-    return { kind: 'transfer', description: person(m[1]) };
+  // The opening words alone make it a transfer, even if the name is hard to pick out
+  if (/^(?:Raast P2P|Money Transferred to|Money Received from|IBFT|Funds? Transfer)\b/i.test(raw)) {
+    const name = raw.match(/\b(?:from|to) (.+)$/i)?.[1].replace(AFTER_NAME, '') ?? '';
+    return { kind: 'transfer', description: person(name) || 'Bank transfer' };
   }
   if (/^Charges /i.test(raw)) return { kind: 'charge', description: 'Bank charges' };
   if ((m = raw.match(/^ADJUSTMENT Rev (.+?) \d/i))) {
@@ -85,8 +84,6 @@ function describeHbl(row: StatementRow): RowDescription {
       raw.match(/^\D+\d+ ([^\d\s].*?) \d{7} /);
     return { kind: 'purchase', description: m ? merchant(m[1]) : 'Card payment' };
   }
-  if (/^ATM Cash/i.test(raw)) return { kind: 'cash', description: 'ATM withdrawal' };
-  if (/^Cash Deposit/i.test(raw)) return { kind: 'cash', description: 'Cash deposit' };
   if (/^Salary Credit/i.test(raw)) return { kind: 'income', description: 'Salary' };
   if (/^C\.Card Bill/i.test(raw)) return { kind: 'bill', description: 'Credit card bill' };
   if (/^(?:Fee |With-Holding Tax|ATM Switch|Card Trxn Chgs|Dupl\. Card Chgs)/i.test(raw)) {
@@ -123,7 +120,19 @@ function describeHbl(row: StatementRow): RowDescription {
   return fallback(row);
 }
 
+/** Cash in and out, worded much the same by both banks. The fees for it are not cash. */
+function describeCash({ raw }: StatementRow): RowDescription | null {
+  if (/^(?:ATM|Cash)\b.*\b(?:charges|chgs|fee)\b/i.test(raw)) {
+    return { kind: 'charge', description: 'Bank charges' };
+  }
+  if (/^(?:ATM\b.*\b(?:cash|withdrawal|wdl)|(?:Cheque )?Cash (?:withdrawal|wdl|paid))\b/i.test(raw)) {
+    return { kind: 'cash', description: 'ATM withdrawal' };
+  }
+  if (/^Cash Deposit\b/i.test(raw)) return { kind: 'cash', description: 'Cash deposit' };
+  return null;
+}
+
 /** Turns the bank's wording into a short description, and says what sort of row it is */
 export function describeRow(bank: BankId, row: StatementRow): RowDescription {
-  return bank === 'meezan' ? describeMeezan(row) : describeHbl(row);
+  return describeCash(row) ?? (bank === 'meezan' ? describeMeezan(row) : describeHbl(row));
 }
